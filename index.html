@@ -28,7 +28,7 @@ img{position:absolute;left:0;top:0;pointer-events:none;-webkit-user-drag:none}
 </div>
 </main>
 <script>
-const SRC = ["images/png/blocks.png", "images/png/wooden-engine.png", "images/png/wooden-train.png", "images/png/stacking-rings.png", "images/png/abacus.png", "images/png/xylophone.png", "images/png/ball.png", "images/png/rocking-horse-red.png", "images/png/carousel.png", "images/png/car-2.png", "images/png/duck.png", "images/png/paper-boat.png", "images/png/rocking-horse-white.png", "images/png/gift.png", "images/png/soldier.png", "images/png/plane.png", "images/png/spinning-top.png", "images/png/car-1.png", "images/png/steam-train.png", "images/png/teddy.png"];
+const SRC = ["blocks", "wooden-engine", "wooden-train", "stacking-rings", "abacus", "xylophone", "ball", "rocking-horse-red", "carousel", "car-2", "duck", "paper-boat", "rocking-horse-white", "gift", "soldier", "plane", "spinning-top", "car-1", "steam-train", "teddy"];
 const card = document.getElementById('card'), info = document.getElementById('info'), words = document.getElementById('words');
 const touch = matchMedia('(pointer: coarse)').matches;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36,7 +36,9 @@ if (!touch) words.textContent = 'Wipe with your mouse to reveal';
 
 // Pile: a 4 x 5 grid over the middle, plus a second pass to fill gaps
 const toys = [...SRC, ...SRC.slice(6, 14)].map((src, i) => {
-  const el = new Image(); el.src = src; el.alt = ''; card.appendChild(el);
+  const el = new Image(); const name = src;
+  el.ready = new Promise(done => { el.onload = el.onerror = done; });
+  el.src = 'images/' + name + '.svg'; el.alt = ''; card.appendChild(el);
   const col = i < 20 ? i % 4 : (i - 20) % 3 + .5;
   const row = i < 20 ? Math.floor(i / 4) : Math.floor((i - 20) / 3) * 1.6 + .6;
   return {el, fx: .14 + col * .24, fy: .27 + row * .115, x:0, y:0, vx:0, vy:0, a:(i*37%40)-20, va:0, to:null};
@@ -50,7 +52,7 @@ function size(p){
 function layout(){
   toys.forEach(p => { size(p); p.x = p.fx*card.clientWidth; p.y = p.fy*card.clientHeight; p.to = null; });
 }
-Promise.all(toys.map(p => p.el.decode().catch(() => {}))).then(() => { layout(); requestAnimationFrame(tick); });
+Promise.all(toys.map(p => p.el.ready)).then(() => { layout(); requestAnimationFrame(tick); });
 let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width){ width = innerWidth; layout(); } });
 
