@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>A surprise for you</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#eaf5fb;color:#33524f;font-family:Fredoka,system-ui,sans-serif;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#card{position:relative;height:100%;max-width:500px;margin:auto;overflow:hidden;background:url(images/background.svg) center/cover}
+#cue{position:absolute;z-index:5;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);white-space:nowrap;font:600 19px Fredoka,system-ui;background:#a9473f;color:#fff;border:0;border-radius:40px;padding:10px 22px}
+#cue span{display:inline-block;animation:wig 1s infinite}
+@keyframes wig{25%{transform:rotate(-18deg)}75%{transform:rotate(18deg)}}
+@media(prefers-reduced-motion:reduce){#cue span{animation:none}}
+#info{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;opacity:0;visibility:hidden;transition:opacity .8s}
+#info.show{opacity:1;visibility:visible}
+h1{font-size:clamp(34px,11vw,54px);line-height:1.1;color:#a9473f;margin:6px}
+p{font-size:21px;margin:4px}
+img{position:absolute;left:0;top:0;pointer-events:none;-webkit-user-drag:none}
+</style></head><body>
+<main id="card">
+<button id="cue"><span>📳</span> <b id="words">Shake to reveal</b></button>
+<!-- EDIT YOUR PARTY DETAILS HERE (keep them short) -->
+<div id="info">
+  <h1>Aarav turns 5!</h1>
+  <p>Sat, 16 January, 4 pm</p>
+  <p>Add your venue</p>
+  <p>RSVP: add number</p>
+</div>
+</main>
+<script>
+const SRC = ["images/png/blocks.png", "images/png/wooden-engine.png", "images/png/wooden-train.png", "images/png/stacking-rings.png", "images/png/abacus.png", "images/png/xylophone.png", "images/png/ball.png", "images/png/rocking-horse-red.png", "images/png/carousel.png", "images/png/car-2.png", "images/png/duck.png", "images/png/paper-boat.png", "images/png/rocking-horse-white.png", "images/png/gift.png", "images/png/soldier.png", "images/png/plane.png", "images/png/spinning-top.png", "images/png/car-1.png", "images/png/steam-train.png", "images/png/teddy.png"];
+const card = document.getElementById('card'), info = document.getElementById('info'), words = document.getElementById('words');
+const touch = matchMedia('(pointer: coarse)').matches;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!touch) words.textContent = 'Wipe with your mouse to reveal';
+
+// Pile: a 4 x 5 grid over the middle, plus a second pass to fill gaps
+const toys = [...SRC, ...SRC.slice(6, 14)].map((src, i) => {
+  const el = new Image(); el.src = src; el.alt = ''; card.appendChild(el);
+  const col = i < 20 ? i % 4 : (i - 20) % 3 + .5;
+  const row = i < 20 ? Math.floor(i / 4) : Math.floor((i - 20) / 3) * 1.6 + .6;
+  return {el, fx: .14 + col * .24, fy: .27 + row * .115, x:0, y:0, vx:0, vy:0, a:(i*37%40)-20, va:0, to:null};
+});
+function size(p){
+  const max = card.clientWidth * .36, n = p.el.naturalWidth || 1, m = p.el.naturalHeight || 1;
+  const s = max / Math.max(n, m);
+  p.el.style.width = n*s + 'px';
+  p.w = n*s/2; p.h = m*s/2;
+}
+function layout(){
+  toys.forEach(p => { size(p); p.x = p.fx*card.clientWidth; p.y = p.fy*card.clientHeight; p.to = null; });
+}
+Promise.all(toys.map(p => p.el.decode().catch(() => {}))).then(() => { layout(); requestAnimationFrame(tick); });
+let width = innerWidth;
+addEventListener('resize', () => { if (innerWidth !== width){ width = innerWidth; layout(); } });
+
+const reveal = () => info.classList.add('show');
+
+// Shake: each toy flies out to the top or bottom edge and stays there
+function scatter(){
+  reveal();
+  const W = card.clientWidth, H = card.clientHeight;
+  toys.forEach((p, i) => {
+    p.to = {x: W*(.06 + Math.random()*.88), y: H*(i % 2 ? .12 + Math.random()*.1 : .82 + Math.random()*.15)};
+    if (!calm){ p.vx = (Math.random()-.5)*40; p.vy = (Math.random()-.5)*40; p.va = (Math.random()-.5)*20; }
+  });
+}
+
+let last = null, got = false, swipeOK = !touch;
+addEventListener('devicemotion', e => {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x === null) return;
+  got = true;
+  if (Math.hypot(a.x, a.y, a.z) > 17 && (!last || Date.now() - last > 500)){ last = Date.now(); scatter(); }
+});
+
+// If a phone gives no motion data, let guests swipe so the details are never stuck
+function fallback(){
+  setTimeout(() => { if (!got){ swipeOK = true; words.textContent = 'Swipe the toys to reveal'; } }, 2500);
+}
+const ask = window.DeviceMotionEvent && DeviceMotionEvent.requestPermission;
+if (touch && ask) words.textContent = 'Tap here, then shake';
+else if (touch) fallback();
+document.getElementById('cue').onclick = async () => {
+  if (!touch) return;
+  try { if (ask) await DeviceMotionEvent.requestPermission(); } catch (err) {}
+  words.textContent = 'Shake to reveal';
+  fallback();
+};
+
+// Mouse wipe (or the swipe fallback)
+let px = null, py = null;
+addEventListener('pointermove', e => {
+  const box = card.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+  if (swipeOK && px !== null){
+    const dx = x - px, dy = y - py;
+    for (const p of toys){
+      if (Math.hypot(p.x - x, p.y - y) < 75){ p.to = null; p.vx += dx*.4; p.vy += dy*.4; p.va += dx*.1; reveal(); }
+    }
+  }
+  px = x; py = y;
+});
+addEventListener('pointerup', () => px = null);
+addEventListener('pointercancel', () => px = null);
+
+function tick(){
+  const W = card.clientWidth, H = card.clientHeight;
+  for (const p of toys){
+    if (p.to){ p.vx += (p.to.x - p.x)*.012; p.vy += (p.to.y - p.y)*.012; }
+    p.vx *= .9; p.vy *= .9; p.va *= .92;
+    p.x += p.vx; p.y += p.vy; p.a += p.va;
+    if (p.x < 0 || p.x > W){ p.x = Math.min(Math.max(p.x, 0), W); p.vx *= -.7; }
+    if (p.y < 0 || p.y > H){ p.y = Math.min(Math.max(p.y, 0), H); p.vy *= -.7; }
+    p.el.style.transform = `translate(${p.x-p.w}px,${p.y-p.h}px) rotate(${p.a}deg)`;
+  }
+  requestAnimationFrame(tick);
+}
+</script></body></html>
